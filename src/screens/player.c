@@ -672,7 +672,7 @@ static void ass_sync(void) {
   else if (!asssubs_on() || openN != n || openMkv != mkv) { asssubs_open(mkv, n, P.url, P.emb[k].lang); openN = n; openMkv = mkv; }
   int slow = asssubs_too_slow();
   if (slow) { P.assPlain = 1; asssubs_close(); openN = -1; /* (the track's lines stay as read: kept with their events, mkvsubs.c) */ if (slow == 1) toast(T("Styled subtitles are too heavy here: shown plain"), 4000, NULL); return; }
-  /* the picture's rectangle: fitted inside the screen (Fill and Zoom: the screen) */
+  /* the picture's rectangle: Original is fitted; Fill occupies the full screen. */
   float vx = 0, vy = 0, vw = SB_W, vh = SB_H; int w = video_width(), h = video_height();
   if (w > 0 && h > 0 && !strcmp(P.aspect, "fit")) { float a = (float)w / h; if (a > SB_W / SB_H) { vh = SB_W / a; vy = (SB_H - vh) / 2; } else { vw = SB_H * a; vx = (SB_W - vw) / 2; } }
   VidState vs = video_state(); double t = video_time() - P.subDelay, rate = 1; if (ext) t = sync_map(t, &rate);

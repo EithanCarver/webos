@@ -277,10 +277,10 @@ static void ps_tick(float dt) {
   for (int i = 0; i < SL.n; i++) if (SL.it[i].kind == IK_SWITCH && SL.it[i].ci < NSW) tween_to(&PS.swk[SL.it[i].ci], sw_on(&SL.it[i]) ? 1 : 0, 0.16f, EASE_SNAP);
   for (int i = 0; i < NSW; i++) tween_tick(&PS.swk[i], dt);
   for (int i = 0; i < NCATS; i++) { tween_to(&PS.sk[i], PS.on && PS.cat == i ? 1 : 0, 0.24f, EASE_CSS_EASE); tween_tick(&PS.sk[i], dt); }
-  /* the Picture stop's film: Original the whole picture, Fill and Zoom grown as apply_aspect grows a 16:9 file (1.12, and
-     2.39 : 1 filling the screen); off the stop the still fills the frame again */
-  { const char *a = store_get("aspectMode", "fit"); int on = PS.on && PS.cat == C_PICT; float z = !on ? 1 : !strcmp(a, "fill") ? 1.12f : !strcmp(a, "zoom") ? 2.39f / (SB_W / SB_H) : 1;
-    tween_to(&PS.zoom, z, 0.42f, EASE_CSS_IO); tween_tick(&PS.zoom, dt); tween_to(&PS.bars, on ? 1 : 0, 0.36f, EASE_CSS_IO); tween_tick(&PS.bars, dt); }
+  /* The Picture stop previews the whole frame: Fill stretches it instead of cropping its sides. */
+  { const char *a = store_get("aspectMode", "fit"); int on = PS.on && PS.cat == C_PICT;
+    tween_to(&PS.zoom, 1, 0.42f, EASE_CSS_IO); tween_tick(&PS.zoom, dt);
+    tween_to(&PS.bars, on && strcmp(a, "fill") ? 1 : 0, 0.36f, EASE_CSS_IO); tween_tick(&PS.bars, dt); }
   tween_to(&PS.cmp, !strcmp(store_get("nextCard", "large"), "compact") ? 1 : 0, 0.42f, EASE_CSS_IO); tween_tick(&PS.cmp, dt);
   { const char *m = store_get("skipIntro", "auto"); int mode = !strcmp(m, "off") ? 0 : !strcmp(m, "show") ? 2 : 1; if (mode != PS.skipMode) { PS.skipMode = mode; PS.skipAt = now; } } /* (another way chosen: its scene from the start) */
 }
@@ -365,12 +365,14 @@ static void st_capsule(float vis) {
   gfx_opacity_pop(); }
 
 /* ---- the frame and each stop's preview ---- */
-/* the still, as the film: off the Picture stop it fills the screen; on it, a 16:9 file whose picture is 2.39 : 1 (its
-   cinema bars part of the file), shown whole, a little grown, or grown until the bars are gone */
+/* The still as the film. On the Picture stop, Fill stretches the entire image to the screen. */
 static void frame_draw(GLuint t, float asp, float a) {
   if (a <= 0.003f) return; float z = PS.zoom.v, bk = PS.bars.v;
   if (!t || asp <= 0) gfx_rect(0, 0, SB_W, SB_H, col_alpha(RGB(0x1c, 0x1a, 0x24), a));
-  else { float u0, v0, u1, v1; img_cover_uv(asp, SB_W / SB_H, 0, &u0, &v0, &u1, &v1); float q = (1 - 1 / z) / 2, du = (u1 - u0) * q, dv = (v1 - v0) * q;
+  else { float u0, v0, u1, v1;
+    if (PS.on && PS.cat == C_PICT && !strcmp(store_get("aspectMode", "fit"), "fill")) { u0 = v0 = 0; u1 = v1 = 1; }
+    else img_cover_uv(asp, SB_W / SB_H, 0, &u0, &v0, &u1, &v1);
+    float q = (1 - 1 / z) / 2, du = (u1 - u0) * q, dv = (v1 - v0) * q;
     gfx_image(t, 0, 0, SB_W, SB_H, 0, WHITE_A((int)(255 * a)), u0 + du, v0 + dv, u1 - du, v1 - dv); }
   float hb = bk * (SB_H / 2 - (SB_W / 2.39f / 2) * z); if (hb > 0.5f) { gfx_rect(0, 0, SB_W, hb, BLACK_A((int)(255 * a))); gfx_rect(0, SB_H - hb, SB_W, hb, BLACK_A((int)(255 * a))); } }
 /* the next-up card and the skip pill stand where the player puts them; left to right the studio's own column is there,

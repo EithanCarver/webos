@@ -76,7 +76,7 @@ static const Opt SKIPO[] = { { "auto", "Auto" }, { "show", "Show" }, { "off", "O
 static const Opt CLOCKO[] = { { "24", "24-hour (15:30)" }, { "12", "12-hour (3:30 PM)" } };
 static const Opt SEEK[] = { { "5", "5s" }, { "10", "10s" }, { "15", "15s" }, { "20", "20s" }, { "30", "30s" } };
 static const Opt DTSM[] = { { "auto", "Auto" }, { "convert", "Convert" }, { "off", "Off" } }; /* DTS sound: found out by playing, always converted, or left to the TV */
-static const Opt ASPECT[] = { { "fit", "Original" }, { "fill", "Fill the screen" }, { "zoom", "Zoom" } };
+static const Opt ASPECT[] = { { "fit", "Original" }, { "fill", "Fill the screen" } };
 static const Opt SIZES[] = { { "0", "72%" }, { "1", "80%" }, { "2", "100%" }, { "3", "120%" }, { "4", "140%" }, { "5", "160%" }, { "6", "180%" }, { "7", "200%" }, { "8", "225%" }, { "9", "250%" }, { "10", "300%" } };
 static const Opt COLORS[] = { { "#ffffff", "White" }, { "#ffe600", "Yellow" }, { "#00e5ff", "Cyan" } };
 static const Opt OUTL[] = { { "#000000", "Black" }, { "#ffffff", "White" } };
@@ -95,7 +95,7 @@ const char *settings_look_default(const char *k) { return look_def(k); }
 static const Opt NC[] = { { "large", "Large" }, { "compact", "Compact" } }, BR[] = { { "100", "100%" }, { "80", "80%" }, { "60", "60%" }, { "40", "40%" } };
 /* the player's choices for one of its keys, as Settings lists them, and its default (the Player studio reads them here) */
 int settings_player_choices(const char *k, const char **v, const char **lb, int max, const char **def) {
-  static const struct { const char *k; const Opt *o; int n; const char *d; } PL[] = { { "seekStep", SEEK, 5, "10" }, { "aspectMode", ASPECT, 3, "fit" }, { "skipIntro", SKIPO, 3, "auto" }, { "nextCard", NC, 2, "large" },
+  static const struct { const char *k; const Opt *o; int n; const char *d; } PL[] = { { "seekStep", SEEK, 5, "10" }, { "aspectMode", ASPECT, 2, "fit" }, { "skipIntro", SKIPO, 3, "auto" }, { "nextCard", NC, 2, "large" },
     { "subtitleSize", SIZES, 11, "2" }, { "subsColor", COLORS, 3, "#ffffff" }, { "subsOutlineColor", OUTL, 2, "#000000" }, { "subsBgStyle", BGS, 3, "0" }, { "subsBright", BR, 4, "100" }, { "subsAssStyle", ASSO, 2, "styled" }, { "seekPreviews", OO, 2, "true" }, { "showChapters", OO, 2, "true" }, { "seekPreviewsWait", PWO, 7, "80" } };
   for (size_t i = 0; i < sizeof PL / sizeof PL[0]; i++) if (!strcmp(PL[i].k, k)) { int n = PL[i].n < max ? PL[i].n : max; for (int j = 0; j < n; j++) { if (v) v[j] = PL[i].o[j].v; if (lb) lb[j] = PL[i].o[j].lb; } if (def) *def = PL[i].d; return n; }
   if (def) *def = ""; return 0; }
@@ -282,7 +282,7 @@ static void build(void) {
   set_s(&playBase[10], "seekPreviews", "Previews on the seek bar", "Pictures from the film over the bar as you move through it. Off: none are made", OO, 2, "true"); /* the file's chapters on the seek bar and in the seek pill */
   set_s(&playBase[11], "seekPreviewsWait", "Load previews before playing", "The film starts once this much of it has its previews; OK starts it at once", PWO, 7, "80"); playBase[11].sub = 1;
   set_s(&playBase[8], "skipIntro", "Skip intro and recap", "Auto skips by itself after a moment; Show waits for OK; Off shows nothing", SKIPO, 3, "auto");
-  set_s(&playBase[2], "aspectMode", "Picture size", "Original, fill the screen or zoom", ASPECT, 3, "fit");
+  set_s(&playBase[2], "aspectMode", "Picture size", "Original, or stretch to fill the screen", ASPECT, 2, "fit");
   set_s(&playBase[3], "bgTrailer", "Trailers on Home", "A title's trailer plays once you rest on it a moment", OO, 2, look_def("bgTrailer"));
   set_s(&lookB[3], "trailerPlace", "Where", "Behind Home fills the screen; In the poster grows the poster you rest on", TRP, 2, look_def("trailerPlace")); lookB[3].sub = 1;
   set_s(&playBase[4], "autoBest", "Play the best stream automatically", "", OO, 2, "false");

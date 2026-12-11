@@ -42,7 +42,7 @@
 - Dolby Vision on TVs that support it
 - DTS sound converted on the TV
 - Torrents, with an optional USB drive
-- Picture size: original, fill or zoom
+- Picture size: original or stretch to fill the screen
 - The app's own screen saver
 - The pointer hides when idle, and OK presses what you point at
 - 28 languages, Arabic included (right to left); updates and Share logs from the app

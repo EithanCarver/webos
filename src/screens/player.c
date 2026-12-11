@@ -1320,7 +1320,7 @@ static void build_btns(void) {
   else if (!live_title()) B("subs", "p_subs", T("Subtitles"), 0); /* (a live channel: none to choose) */
   if (!P.isTrailer) B("aud", "p_aud", T("Audio"), 0);
   if (!P.isTrailer && !live_title()) B("spd", "", T("Speed"), 0); /* (its face: the speed, as a number) */
-  const char *am = !strcmp(P.aspect, "fill") ? "Fill the screen" : !strcmp(P.aspect, "zoom") ? "Zoom" : "Original"; B("asp", "p_asp", T(am), 0);
+  const char *am = !strcmp(P.aspect, "fill") ? "Fill the screen" : "Original"; B("asp", "p_asp", T(am), 0);
   #undef B
   P.nbtn = i; if (P.bIdx >= i) P.bIdx = 0; if (fid) for (int k = 0; k < i; k++) if (!strcmp(P.btns[k].id, fid)) P.bIdx = k;
   for (int k = 0; k < i; k++) { P.btns[k].lw = P.btns[k].lb[0] ? text_width(P.btns[k].lb, 24, 700, 0) + 22 : 0; P.btns[k].w = P.btns[k].big ? 94 : 78; }
@@ -1393,30 +1393,28 @@ static void commit_seek(void) { if (P.seekT < 0) return; if (live_bcast()) { P.s
   fprintf(stderr, "[player] seek %.0f s -> %.0f s\n", video_time(), t); video_seek(t); P.seekTxtUntil = now_() + 0.9; } /* (the player's timeline in the log: each seek, from where to where) */
 static void cancel_seek(void) { P.seekT = -1; P.skm = 0; P.skOn = 0; P.seekTxtUntil = 0; }
 
-/* ---- picture size, three states always in this order: Original (the whole picture), Fill (fills the screen: a file
-   of another shape is cropped to it; a 16:9 file, which already fills it, gets a light crop) and Zoom (a 16:9 file
-   with cinema bars baked in loses them; any other shape is cropped further). Chosen per title (a show keeps it from
-   episode to episode), else the default from Settings ---- */
+/* ---- picture size: Original preserves the aspect ratio; Fill stretches the complete picture to the screen.
+   The choice is kept per title (a show keeps it from episode to episode), else comes from Settings. ---- */
 static void aspect_key(char *k, size_t cap) { snprintf(k, cap, "aspect_%.*s", (int)strcspn(P.id, ":"), P.id); }
-static void aspect_load(void) { char k[96]; aspect_key(k, sizeof k); const char *a = store_get(k, ""); if (!*a) a = store_get("aspectMode", "fit"); snprintf(P.aspect, sizeof P.aspect, "%s", strcmp(a, "stretch") ? a : "fit"); }
-/* the web sizes the picture's box (Fill / Zoom go past the screen); a TV's plane blanks for a rectangle that leaves
-   the screen, so the part of that box on the screen is shown as a crop of the frame instead */
-void player_reapply_window(void);
+static void aspect_load(void) {
+  char k[96]; aspect_key(k, sizeof k);
+  const char *a = store_get(k, ""); const char *saveKey = *a ? k : "aspectMode";
+  if (!*a) a = store_get("aspectMode", "fit");
+  /* Old per-title and global Zoom values now mean Fill, so existing preferences never crop the picture. */
+  const char *mode = !strcmp(a, "fit") ? "fit" : "fill";
+  snprintf(P.aspect, sizeof P.aspect, "%s", mode);
+  if (strcmp(a, mode)) store_set(saveKey, mode);
+}
 static void apply_aspect(void) {
   int vw = video_width(), vh = video_height(); float W = SB_W, H = SB_H; P.lastVw = vw; P.lastVh = vh;
   if (growPending || growAt > 0 || shrinkAt > 0) return; /* a preview growing or shrinking places the picture itself every frame (its framing comes as it ends): never a full-screen jump in the middle */
   if (!vw || !vh) { video_set_window(0, 0, W, H); return; }
-  float fit = fminf(W / vw, H / vh), fill = fmaxf(W / vw, H / vh), k = fit; int wide = fabsf((float)vw / vh - W / H) < 0.03f;
-  if (!strcmp(P.aspect, "fill")) k = wide ? fit * 1.12f : fill; else if (!strcmp(P.aspect, "zoom")) k = wide ? fit * 2.39f / (W / H) : fill * 1.15f;
-  float fw = roundf(vw * fit), fh = roundf(vh * fit), fx = roundf((W - fw) / 2), fy = roundf((H - fh) / 2);
-  if (k == fit) { video_set_window(fx, fy, fw, fh); return; }
-  float w = roundf(vw * k), h = roundf(vh * k), x = roundf((W - w) / 2), y = roundf((H - h) / 2);
-  float dx = fmaxf(0, x), dy = fmaxf(0, y), dw = fminf(W, x + w) - dx, dh = fminf(H, y + h) - dy;
-  int sx = (int)roundf((dx - x) / k), sy = (int)roundf((dy - y) / k), sw = (int)roundf(dw / k), sh = (int)roundf(dh / k);
-  if (sx + sw > vw) sw = vw - sx; if (sy + sh > vh) sh = vh - sy;
-  if (!video_set_crop(sx, sy, sw, sh, dx, dy, dw, dh)) video_set_window(fx, fy, fw, fh); /* no crop on this TV: the picture stays whole */
-}
-/* the speed: one button that cycles (0.5x to 2x, its face the number); kept while the player stays open (the next
+  if (strcmp(P.aspect, "fit")) { video_set_window(0, 0, W, H); return; }
+  float fit = fminf(W / vw, H / vh);
+  float fw = roundf(vw * fit), fh = roundf(vh * fit);
+  float fx = roundf((W - fw) / 2), fy = roundf((H - fh) / 2);
+  video_set_window(fx, fy, fw, fh);
+}/* the speed: one button that cycles (0.5x to 2x, its face the number); kept while the player stays open (the next
    episode too), back to 1x for a new title; not for trailers or live channels */
 static const float SPEEDS[6] = { 0.5f, 0.75f, 1, 1.25f, 1.5f, 2 };
 static float plRate = 1;
@@ -1425,8 +1423,8 @@ static void speed_face(char *o, size_t cap) { snprintf(o, cap, "%g\xc3\x97", plR
 static void next_speed(void) { plRate = SPEEDS[(speed_idx() + 1) % 6]; video_set_rate(plRate); }
 static void speed_tick(void) { if (video_rate_refused() && plRate != 1) { plRate = 1; toast(T("This TV can\u2019t change the speed of this video"), 3000, NULL); } } /* (the TV said no: 1x, and the button says so) */
 static void next_aspect(void) {
-  static const char *A[3] = { "fit", "fill", "zoom" }; static const char *N[3] = { "Original", "Fill the screen", "Zoom" }; int i = 0; for (int k = 0; k < 3; k++) if (!strcmp(A[k], P.aspect)) i = k;
-  int n = (i + 1) % 3; char key[96]; aspect_key(key, sizeof key);
+  static const char *A[2] = { "fit", "fill" }; static const char *N[2] = { "Original", "Fill the screen" }; int i = !strcmp(P.aspect, "fill") ? 1 : 0;
+  int n = (i + 1) % 2; char key[96]; aspect_key(key, sizeof key);
   snprintf(P.aspect, sizeof P.aspect, "%s", A[n]); store_set(key, P.aspect); apply_aspect();
   /* paused: the TV shows the new size with its next frame, when play resumes (asking for the same frame again was a
      seek: the stream buffered, a trailer jumped back) */
@@ -3322,9 +3320,9 @@ static void draw_osd(void) {
     if (P.tipA.v > 0.001f && P.tip[0]) { float ta = P.tipA.v * (P.tipAt && now_() - P.tipAt < .08 ? 0 : fminf(1, kf(P.tipAt, .3f, C_EASE, .08f)));
       int spd = fi >= 0 && !strcmp(P.btns[fi].id, "spd"), cyc = fi >= 0 && (!strcmp(P.btns[fi].id, "asp") || spd) && !strcmp(P.tip, P.btns[fi].lb); /* a button that cycles: one dot per choice under its name, the lit one gliding on each press */
       if (cyc) { /* the name and its dots centred together in the pill's open part, whatever the name's length */
-        float cx = P.focX.v + 70 + (P.focW.v - 70 - 24) / 2; int ai = spd ? speed_idx() : !strcmp(P.aspect, "fill") ? 1 : !strcmp(P.aspect, "zoom") ? 2 : 0;
+        float cx = P.focX.v + 70 + (P.focW.v - 70 - 24) / 2; int ai = spd ? speed_idx() : !strcmp(P.aspect, "fill") ? 1 : 0;
         text_draw(P.tip, cx, P.focY.v + 38 - text_line_height(24) / 2.0f - 8, 24, 700, col_alpha(ACC_FG, ta), 0, 0, ALIGN_CENTER);
-        cycle_dots(spd ? 5 : 0, spd ? 6 : 3, ai, cx, P.focY.v + 38 + text_line_height(24) / 2.0f + 2, 11, 2.5f, col_alpha(ACC_FG, .3f * ta), col_alpha(ACC_FG, ta), 0); }
+        cycle_dots(spd ? 5 : 0, spd ? 6 : 2, ai, cx, P.focY.v + 38 + text_line_height(24) / 2.0f + 2, 11, 2.5f, col_alpha(ACC_FG, .3f * ta), col_alpha(ACC_FG, ta), 0); }
       else { float ks = P.focH.v / 76.f; text_draw(P.tip, P.focX.v + 70 * ks, P.focY.v + 38 * ks - text_line_height(24) / 2.0f, 24, 700, col_alpha(ACC_FG, ta), 0, 0, ALIGN_LEFT); } } /* (the big button's name: past its bigger icon) */
     for (int i = 0; i < P.nbtn; i++) { float sz = P.btns[i].w, x = P.btns[i].x, y = P.btns[i].y; int f = i == fi;
       if (!f) lglass_shell(x, y, sz, sz, sz / 2, RGBA(16, 16, 24, 90), 0.85f); /* glass at rest */

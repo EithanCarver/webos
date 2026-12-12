@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/restore-fill-after-hdr-crop
+      - feature/adjustable-vertical-zoom
   pull_request:
     branches:
       - main

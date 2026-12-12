@@ -280,7 +280,7 @@ static void ps_tick(float dt) {
   /* The Picture stop previews the whole frame: Fill stretches it instead of cropping its sides. */
   { const char *a = store_get("aspectMode", "fit"); int on = PS.on && PS.cat == C_PICT;
     tween_to(&PS.zoom, 1, 0.42f, EASE_CSS_IO); tween_tick(&PS.zoom, dt);
-    tween_to(&PS.bars, on && strcmp(a, "fill") ? 1 : 0, 0.36f, EASE_CSS_IO); tween_tick(&PS.bars, dt); }
+    tween_to(&PS.bars, on && strcmp(a, "fill") && strcmp(a, "vertical") ? 1 : 0, 0.36f, EASE_CSS_IO); tween_tick(&PS.bars, dt); }
   tween_to(&PS.cmp, !strcmp(store_get("nextCard", "large"), "compact") ? 1 : 0, 0.42f, EASE_CSS_IO); tween_tick(&PS.cmp, dt);
   { const char *m = store_get("skipIntro", "auto"); int mode = !strcmp(m, "off") ? 0 : !strcmp(m, "show") ? 2 : 1; if (mode != PS.skipMode) { PS.skipMode = mode; PS.skipAt = now; } } /* (another way chosen: its scene from the start) */
 }
@@ -370,7 +370,7 @@ static void frame_draw(GLuint t, float asp, float a) {
   if (a <= 0.003f) return; float z = PS.zoom.v, bk = PS.bars.v;
   if (!t || asp <= 0) gfx_rect(0, 0, SB_W, SB_H, col_alpha(RGB(0x1c, 0x1a, 0x24), a));
   else { float u0, v0, u1, v1;
-    if (PS.on && PS.cat == C_PICT && !strcmp(store_get("aspectMode", "fit"), "fill")) { u0 = v0 = 0; u1 = v1 = 1; }
+    if (PS.on && PS.cat == C_PICT && (!strcmp(store_get("aspectMode", "fit"), "fill") || !strcmp(store_get("aspectMode", "fit"), "vertical"))) { u0 = v0 = 0; u1 = v1 = 1; }
     else img_cover_uv(asp, SB_W / SB_H, 0, &u0, &v0, &u1, &v1);
     float q = (1 - 1 / z) / 2, du = (u1 - u0) * q, dv = (v1 - v0) * q;
     gfx_image(t, 0, 0, SB_W, SB_H, 0, WHITE_A((int)(255 * a)), u0 + du, v0 + dv, u1 - du, v1 - dv); }

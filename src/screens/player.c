@@ -1417,7 +1417,10 @@ static void apply_aspect(void) {
     int sw = (int)lroundf(cw / z), sh = (int)lroundf(ch / z);
     int sx = (vw - sw) / 2, sy = (vh - sh) / 2;
     if (!video_set_crop(sx, sy, sw, sh, 0, 0, W, H)) {
-      char key[96]; aspect_key(key, sizeof key); snprintf(P.aspect, sizeof P.aspect, "fill"); store_set(key, "fill");
+      char key[96]; aspect_key(key, sizeof key); snprintf(P.aspect, sizeof P.aspect, "fit"); store_set(key, "fit");
+      float fit = fminf(W / vw, H / vh), fw = roundf(vw * fit), fh = roundf(vh * fit);
+      video_set_window(roundf((W - fw) / 2), roundf((H - fh) / 2), fw, fh);
+      int b = btn_index("asp"); if (b >= 0) { snprintf(P.btns[b].lb, 48, "%s", T("Original")); P.btns[b].lw = text_width(P.btns[b].lb, 24, 700, 0) + 22; }
       toast(T("Vertical Zoom is not supported on this TV"), 3500, NULL);
     }
     return;

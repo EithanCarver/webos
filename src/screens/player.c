@@ -1410,12 +1410,11 @@ static void apply_aspect(void) {
   if (growPending || growAt > 0 || shrinkAt > 0) return; /* a preview growing or shrinking places the picture itself every frame (its framing comes as it ends): never a full-screen jump in the middle */
   if (!vw || !vh) { video_set_window(0, 0, W, H); return; }
   if (!strcmp(P.aspect, "vertical")) {
-    float screenAR = W / H, sourceAR = (float)vw / (float)vh;
-    float cw = sourceAR > screenAR ? (float)vh * screenAR : (float)vw;
-    float ch = sourceAR > screenAR ? (float)vh : (float)vw / screenAR;
+    /* Vertical Zoom must never trim the left or right edges: keep the full decoded width
+       and take the adjustable crop only from the top and bottom. */
     float z = P.vzoom < 1.0f ? 1.0f : P.vzoom > 1.60f ? 1.60f : P.vzoom;
-    int sw = (int)lroundf(cw / z), sh = (int)lroundf(ch / z);
-    int sx = (vw - sw) / 2, sy = (vh - sh) / 2;
+    int sw = vw, sh = (int)lroundf((float)vh / z);
+    int sx = 0, sy = (vh - sh) / 2;
     if (!video_set_crop(sx, sy, sw, sh, 0, 0, W, H)) {
       char key[96]; aspect_key(key, sizeof key); snprintf(P.aspect, sizeof P.aspect, "fit"); store_set(key, "fit");
       float fit = fminf(W / vw, H / vh), fw = roundf(vw * fit), fh = roundf(vh * fit);

@@ -1409,7 +1409,24 @@ static void apply_aspect(void) {
   int vw = video_width(), vh = video_height(); float W = SB_W, H = SB_H; P.lastVw = vw; P.lastVh = vh;
   if (growPending || growAt > 0 || shrinkAt > 0) return; /* a preview growing or shrinking places the picture itself every frame (its framing comes as it ends): never a full-screen jump in the middle */
   if (!vw || !vh) { video_set_window(0, 0, W, H); return; }
-  if (strcmp(P.aspect, "fit")) { video_set_window(0, 0, W, H); return; }
+  if (strcmp(P.aspect, "fit")) {
+    /* HDR10 films can carry a wide picture letterboxed inside a 16:9 frame.
+       In Fill, crop only those encoded top/bottom bars, then stretch the
+       remaining full-width picture to the screen. SD and Dolby Vision keep
+       the existing full-frame Fill behavior. */
+    char hdr[32] = {0};
+    if (video_hdr(hdr, sizeof hdr) && !strcasecmp(hdr, "HDR10")) {
+      const float filmAspect = 2.39f;
+      int cropH = (int)lroundf(vw / filmAspect);
+      if (cropH > 0 && cropH < vh) {
+        int cropY = (vh - cropH) / 2;
+        video_set_crop(0, cropY, vw, cropH, 0, 0, W, H);
+        return;
+      }
+    }
+    video_set_window(0, 0, W, H);
+    return;
+  }
   float fit = fminf(W / vw, H / vh);
   float fw = roundf(vw * fit), fh = roundf(vh * fit);
   float fx = roundf((W - fw) / 2), fy = roundf((H - fh) / 2);

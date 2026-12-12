@@ -1,0 +1,68 @@
+name: Build webOS IPK
+
+on:
+  push:
+    branches:
+      - main
+      - fix/restore-fill-after-hdr-crop
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ARM webOS package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates python3 xz-utils
+
+      - name: Set up Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Download webOS ARM SDK
+        run: |
+          curl -fL --retry 5 --retry-all-errors \
+            -o /tmp/webos-sdk.tar.gz \
+            https://github.com/openlgtv/buildroot-nc4/releases/download/2026.08-webos/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz
+          mkdir -p "$HOME/origin-build/sdk"
+          tar -xzf /tmp/webos-sdk.tar.gz -C "$HOME/origin-build/sdk"
+          "$HOME/origin-build/sdk/arm-webos-linux-gnueabi_sdk-buildroot/relocate-sdk.sh"
+
+      - name: Install webOS packaging CLI
+        run: |
+          sudo npm install --global @webos-tools/cli
+
+      - name: Build and package IPK
+        env:
+          ZIG: zig
+          SDK: ${{ github.workspace }}/../../origin-build/sdk/arm-webos-linux-gnueabi_sdk-buildroot/arm-webos-linux-gnueabi/sysroot
+          ORIGIN_BUILD: ${{ github.workspace }}/../../origin-build
+          SBD_PREVIEW: "0"
+        run: |
+          mkdir -p "$HOME/origin-build"
+          tools/package.sh
+
+      - name: Upload IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stremio-origin-webos-ipk
+          path: dist/*.ipk
+          if-no-files-found: error
+          retention-days: 14

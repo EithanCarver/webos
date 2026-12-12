@@ -45,15 +45,19 @@ jobs:
           tar -xzf /tmp/webos-sdk.tar.gz -C "$HOME/origin-build/sdk"
           "$HOME/origin-build/sdk/arm-webos-linux-gnueabi_sdk-buildroot/relocate-sdk.sh"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Install webOS packaging CLI
-        run: |
-          sudo npm install --global @webos-tools/cli
+        run: npm install --global @webos-tools/cli
 
       - name: Build and package IPK
         env:
           ZIG: zig
-          SDK: ${{ github.workspace }}/../../origin-build/sdk/arm-webos-linux-gnueabi_sdk-buildroot/arm-webos-linux-gnueabi/sysroot
-          ORIGIN_BUILD: ${{ github.workspace }}/../../origin-build
+          SDK: /home/runner/origin-build/sdk/arm-webos-linux-gnueabi_sdk-buildroot/arm-webos-linux-gnueabi/sysroot
+          ORIGIN_BUILD: /home/runner/origin-build
           SBD_PREVIEW: "0"
         run: |
           mkdir -p "$HOME/origin-build"

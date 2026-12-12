@@ -173,7 +173,7 @@ static struct {
   PChap chap[64]; int nchap; int chLast; double chAt; int chapGen, mp4Asked; double chapReadyAt; /* the file's chapters (nm "" when only numbered); the one the pill last named, when it changed */
   int epState; double played, playTick, pzSince; /* the series' place: 0 not decided, 1 this episode is it, 2 an earlier one (it becomes the place once watched a while), 3 a special (never); played: seconds really watched */
   int txtAgain, txtAgainAuto; unsigned picGaveUp; double txtAgainAt; /* (txtAgainAuto: parked by the automatic choice; picGaveUp: the picture tracks the TV never listed, a bit each: never chosen by itself again this film) */ /* an embedded track the TV draws, chosen again on the reloaded stream once it lists it (n + 1; 0 none); since when (a picture track never listed is let go) */
-  int assPlain; /* styled subtitles were too slow here: plain for the rest of this film, or until the viewer chooses again (ass_sync) */ double lastSave; int marked; char aspect[8]; const char *res; char infoKey[256]; int pausedShown; double pausedAt;
+  int assPlain; /* styled subtitles were too slow here: plain for the rest of this film, or until the viewer chooses again (ass_sync) */ double lastSave; int marked; char aspect[12]; float vzoom; const char *res; char infoKey[256]; int pausedShown; double pausedAt;
   /* torrents: resolved by the engine first; the file's own subtitles and chapters from the stream itself */
   int isP2p, resolving; double posTick; int mkvTracksOk, chapWant;
   Nudge nudge; double nameAt;
@@ -1320,7 +1320,7 @@ static void build_btns(void) {
   else if (!live_title()) B("subs", "p_subs", T("Subtitles"), 0); /* (a live channel: none to choose) */
   if (!P.isTrailer) B("aud", "p_aud", T("Audio"), 0);
   if (!P.isTrailer && !live_title()) B("spd", "", T("Speed"), 0); /* (its face: the speed, as a number) */
-  const char *am = !strcmp(P.aspect, "fill") ? "Fill the screen" : "Original"; B("asp", "p_asp", T(am), 0);
+  const char *am = !strcmp(P.aspect, "vertical") ? "Vertical Zoom" : !strcmp(P.aspect, "fill") ? "Fill the screen" : "Original"; B("asp", "p_asp", T(am), 0);
   #undef B
   P.nbtn = i; if (P.bIdx >= i) P.bIdx = 0; if (fid) for (int k = 0; k < i; k++) if (!strcmp(P.btns[k].id, fid)) P.bIdx = k;
   for (int k = 0; k < i; k++) { P.btns[k].lw = P.btns[k].lb[0] ? text_width(P.btns[k].lb, 24, 700, 0) + 22 : 0; P.btns[k].w = P.btns[k].big ? 94 : 78; }
@@ -1401,14 +1401,29 @@ static void aspect_load(void) {
   const char *a = store_get(k, ""); const char *saveKey = *a ? k : "aspectMode";
   if (!*a) a = store_get("aspectMode", "fit");
   /* Old per-title and global Zoom values now mean Fill, so existing preferences never crop the picture. */
-  const char *mode = !strcmp(a, "fit") ? "fit" : "fill";
-  snprintf(P.aspect, sizeof P.aspect, "%s", mode);
+  const char *mode = !strcmp(a, "fit") ? "fit" : !strcmp(a, "vertical") ? "vertical" : "fill";
+  snprintf(P.aspect, sizeof P.aspect, "%s", mode); P.vzoom = 1.0f;
   if (strcmp(a, mode)) store_set(saveKey, mode);
 }
 static void apply_aspect(void) {
   int vw = video_width(), vh = video_height(); float W = SB_W, H = SB_H; P.lastVw = vw; P.lastVh = vh;
   if (growPending || growAt > 0 || shrinkAt > 0) return; /* a preview growing or shrinking places the picture itself every frame (its framing comes as it ends): never a full-screen jump in the middle */
   if (!vw || !vh) { video_set_window(0, 0, W, H); return; }
+  if (!strcmp(P.aspect, "vertical")) {
+    /* Vertical Zoom must never trim the left or right edges: keep the full decoded width
+       and take the adjustable crop only from the top and bottom. */
+    float z = P.vzoom < 1.0f ? 1.0f : P.vzoom > 1.60f ? 1.60f : P.vzoom;
+    int sw = vw, sh = (int)lroundf((float)vh / z);
+    int sx = 0, sy = (vh - sh) / 2;
+    if (!video_set_crop(sx, sy, sw, sh, 0, 0, W, H)) {
+      char key[96]; aspect_key(key, sizeof key); snprintf(P.aspect, sizeof P.aspect, "fit"); store_set(key, "fit");
+      float fit = fminf(W / vw, H / vh), fw = roundf(vw * fit), fh = roundf(vh * fit);
+      video_set_window(roundf((W - fw) / 2), roundf((H - fh) / 2), fw, fh);
+      int b = btn_index("asp"); if (b >= 0) { snprintf(P.btns[b].lb, 48, "%s", T("Original")); P.btns[b].lw = text_width(P.btns[b].lb, 24, 700, 0) + 22; }
+      toast(T("Vertical Zoom is not supported on this TV"), 3500, NULL);
+    }
+    return;
+  }
   if (strcmp(P.aspect, "fit")) { video_set_window(0, 0, W, H); return; }
   float fit = fminf(W / vw, H / vh);
   float fw = roundf(vw * fit), fh = roundf(vh * fit);
@@ -1423,12 +1438,12 @@ static void speed_face(char *o, size_t cap) { snprintf(o, cap, "%g\xc3\x97", plR
 static void next_speed(void) { plRate = SPEEDS[(speed_idx() + 1) % 6]; video_set_rate(plRate); }
 static void speed_tick(void) { if (video_rate_refused() && plRate != 1) { plRate = 1; toast(T("This TV can\u2019t change the speed of this video"), 3000, NULL); } } /* (the TV said no: 1x, and the button says so) */
 static void next_aspect(void) {
-  static const char *A[2] = { "fit", "fill" }; static const char *N[2] = { "Original", "Fill the screen" }; int i = !strcmp(P.aspect, "fill") ? 1 : 0;
-  int n = (i + 1) % 2; char key[96]; aspect_key(key, sizeof key);
-  snprintf(P.aspect, sizeof P.aspect, "%s", A[n]); store_set(key, P.aspect); apply_aspect();
-  /* paused: the TV shows the new size with its next frame, when play resumes (asking for the same frame again was a
-     seek: the stream buffered, a trailer jumped back) */
-  int b = btn_index("asp"); if (b >= 0) { snprintf(P.btns[b].lb, 48, "%s", T(N[n])); P.btns[b].lw = text_width(P.btns[b].lb, 24, 700, 0) + 22; } /* the button names the mode it is in */
+  static const char *A[3] = { "fit", "fill", "vertical" };
+  int i = !strcmp(P.aspect, "fill") ? 1 : !strcmp(P.aspect, "vertical") ? 2 : 0;
+  int n = (i + 1) % 3; char key[96]; aspect_key(key, sizeof key);
+  snprintf(P.aspect, sizeof P.aspect, "%s", A[n]); P.vzoom = 1.0f; store_set(key, P.aspect); apply_aspect();
+  const char *face = !strcmp(P.aspect, "vertical") ? "Vertical Zoom" : !strcmp(P.aspect, "fill") ? "Fill the screen" : "Original";
+  int b = btn_index("asp"); if (b >= 0) { snprintf(P.btns[b].lb, 48, "%s", T(face)); P.btns[b].lw = text_width(P.btns[b].lb, 24, 700, 0) + 22; }
 }
 
 /* ---- prompts: skip intro / recap, the credits card ---- */
@@ -2085,6 +2100,11 @@ void player_key(int k, int down) {
     if (k == K_LEFT || k == K_RIGHT) { show_osd(0); return; } }
   if (P.mode == 0) {
     if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else if (P.prompt.k) prompt_go(P.prompt.idx); else { toggle(); show_osd(0); } return; }
+    if (!strcmp(P.aspect, "vertical") && (k == K_LEFT || k == K_RIGHT)) {
+      P.vzoom += k == K_RIGHT ? 0.05f : -0.05f;
+      if (P.vzoom < 1.0f) P.vzoom = 1.0f; if (P.vzoom > 1.60f) P.vzoom = 1.60f;
+      apply_aspect(); char z[16], msg[64]; snprintf(z, sizeof z, "%.0f", P.vzoom * 100.0f); snprintf(msg, sizeof msg, "Vertical Zoom: %s%%", z); toast(msg, 1100, NULL); return;
+    }
     if (k == K_LEFT) { seek_by(-1); return; } if (k == K_RIGHT) { seek_by(1); return; }
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
     if (k == K_UP || k == K_DOWN) { if (P.seekT >= 0) commit_seek(); int was = P.mode; show_osd(0); if (k == K_DOWN && was == 0 && P.nL < P.nbtn && !getenv("SB_PLAY_BTN")) P.bIdx = P.nL; return; } /* (Down: the first of the settings, on the far side; play / pause is OK's) */
@@ -3320,7 +3340,7 @@ static void draw_osd(void) {
     if (P.tipA.v > 0.001f && P.tip[0]) { float ta = P.tipA.v * (P.tipAt && now_() - P.tipAt < .08 ? 0 : fminf(1, kf(P.tipAt, .3f, C_EASE, .08f)));
       int spd = fi >= 0 && !strcmp(P.btns[fi].id, "spd"), cyc = fi >= 0 && (!strcmp(P.btns[fi].id, "asp") || spd) && !strcmp(P.tip, P.btns[fi].lb); /* a button that cycles: one dot per choice under its name, the lit one gliding on each press */
       if (cyc) { /* the name and its dots centred together in the pill's open part, whatever the name's length */
-        float cx = P.focX.v + 70 + (P.focW.v - 70 - 24) / 2; int ai = spd ? speed_idx() : !strcmp(P.aspect, "fill") ? 1 : 0;
+        float cx = P.focX.v + 70 + (P.focW.v - 70 - 24) / 2; int ai = spd ? speed_idx() : !strcmp(P.aspect, "vertical") ? 2 : !strcmp(P.aspect, "fill") ? 1 : 0;
         text_draw(P.tip, cx, P.focY.v + 38 - text_line_height(24) / 2.0f - 8, 24, 700, col_alpha(ACC_FG, ta), 0, 0, ALIGN_CENTER);
         cycle_dots(spd ? 5 : 0, spd ? 6 : 2, ai, cx, P.focY.v + 38 + text_line_height(24) / 2.0f + 2, 11, 2.5f, col_alpha(ACC_FG, .3f * ta), col_alpha(ACC_FG, ta), 0); }
       else { float ks = P.focH.v / 76.f; text_draw(P.tip, P.focX.v + 70 * ks, P.focY.v + 38 * ks - text_line_height(24) / 2.0f, 24, 700, col_alpha(ACC_FG, ta), 0, 0, ALIGN_LEFT); } } /* (the big button's name: past its bigger icon) */
